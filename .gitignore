@@ -1,12 +1,39 @@
-*.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
-/build
-/captures
-.externalNativeBuild
+# Gradle & Build outputs
+.gradle/
+**/build/
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
 /.kotlin/
-/.idea/caches/
-/.idea/codeStyles/
-/.idea/copyright/
+
+# Built artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Local configuration
+/local.properties
+
+# Android Studio / IntelliJ IDEA
+*.iml
+/.idea/
+*.ipr
+*.iws
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs & crash dumps
+*.log
+*.hprof
+hs_err_pid*
+
+# Local AI / SLM model files & temporary downloads
+*.litertlm
+*.task
+*.bin
+*.tmp
