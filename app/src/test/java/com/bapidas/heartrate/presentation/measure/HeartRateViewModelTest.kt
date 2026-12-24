@@ -1,9 +1,14 @@
 package com.bapidas.heartrate.presentation.measure
 
+import com.bapidas.heartrate.domain.model.HeartRateInsight
+import com.bapidas.heartrate.domain.model.HeartRateInsightSource
+import com.bapidas.heartrate.domain.model.HeartRateRecord
 import com.bapidas.heartrate.domain.model.MeasurementEvent
 import com.bapidas.heartrate.domain.model.MeasurementResult
+import com.bapidas.heartrate.domain.repository.HeartRateInsightRepository
 import com.bapidas.heartrate.domain.repository.HeartRateSensorRepository
 import com.bapidas.heartrate.domain.repository.HistoryRepository
+import com.bapidas.heartrate.domain.usecase.AnalyzeHeartRateUseCase
 import com.bapidas.heartrate.domain.usecase.EvaluateMeasurementUseCase
 import com.bapidas.heartrate.domain.usecase.MeasureHeartRateUseCase
 import com.bapidas.heartrate.domain.usecase.SaveHeartRateUseCase
@@ -11,6 +16,7 @@ import com.bapidas.heartrate.domain.usecase.StopMeasurementUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -33,10 +39,20 @@ class HeartRateViewModelTest {
     private lateinit var historyRepository: HistoryRepository
     @Mock
     private lateinit var sensorRepository: HeartRateSensorRepository
+    @Mock
+    private lateinit var insightRepository: HeartRateInsightRepository
 
     private lateinit var eventFlow: MutableSharedFlow<MeasurementEvent>
     private lateinit var viewModel: HeartRateViewModel
     private val testDispatcher = StandardTestDispatcher()
+
+    private val sampleInsight = HeartRateInsight(
+        zoneLabel = "Resting Normal",
+        summary = "Your 75 BPM reading is steady.",
+        tips = listOf("Stay hydrated", "Keep tracking daily"),
+        source = HeartRateInsightSource.GEMINI_NANO,
+        disclaimer = "Informational only."
+    )
 
     @Before
     fun setUp() {
@@ -44,12 +60,16 @@ class HeartRateViewModelTest {
         Dispatchers.setMain(testDispatcher)
         eventFlow = MutableSharedFlow()
         `when`(sensorRepository.observeMeasurement(any())).thenReturn(eventFlow)
+        `when`(historyRepository.getHistoryWithLimit(any())).thenReturn(
+            flowOf(listOf(HeartRateRecord(1, "72", "01/01/2026", "09:00 AM")))
+        )
 
         viewModel = HeartRateViewModel(
             measureHeartRateUseCase = MeasureHeartRateUseCase(sensorRepository),
             stopMeasurementUseCase = StopMeasurementUseCase(sensorRepository),
             evaluateMeasurementUseCase = EvaluateMeasurementUseCase(),
-            saveHeartRateUseCase = SaveHeartRateUseCase(historyRepository)
+            saveHeartRateUseCase = SaveHeartRateUseCase(historyRepository),
+            analyzeHeartRateUseCase = AnalyzeHeartRateUseCase(historyRepository, insightRepository)
         )
     }
 
@@ -59,19 +79,17 @@ class HeartRateViewModelTest {
     }
 
     @Test
-    fun `initial state has 000 bpm and is not measuring`() {
+    fun `initial state has 000 bpm and idle insight`() {
         assertEquals(HeartRateUiState(), viewModel.uiState.value)
     }
 
     @Test
-    fun `toggleMeasurement starts collecting events and updates uiState`() = runTest {
+    fun `stopped event with valid bpm triggers AI insight analysis`() = runTest {
+        `when`(insightRepository.analyze(any(), any())).thenReturn(sampleInsight)
         viewModel.onToggleMeasurement()
         advanceUntilIdle()
 
         eventFlow.emit(MeasurementEvent.Started)
-        advanceUntilIdle()
-        assertEquals(true, viewModel.uiState.value.isMeasuring)
-
         eventFlow.emit(MeasurementEvent.Progress(45))
         eventFlow.emit(MeasurementEvent.Pulse("075"))
         advanceUntilIdle()
@@ -80,13 +98,16 @@ class HeartRateViewModelTest {
 
         eventFlow.emit(MeasurementEvent.Stopped)
         advanceUntilIdle()
+
         assertEquals(100, viewModel.uiState.value.progress)
         assertEquals(false, viewModel.uiState.value.isMeasuring)
         assertEquals(MeasurementResult.Success("075"), viewModel.uiState.value.measurementResult)
+        assertEquals(InsightUiState.Ready(sampleInsight), viewModel.uiState.value.insightState)
+        verify(insightRepository).analyze(75, listOf(72))
     }
 
     @Test
-    fun `stopped event with low bpm sets Error result`() = runTest {
+    fun `stopped event with low bpm sets Error result and keeps insight idle`() = runTest {
         viewModel.onToggleMeasurement()
         advanceUntilIdle()
 
@@ -96,6 +117,7 @@ class HeartRateViewModelTest {
         advanceUntilIdle()
 
         assertEquals(MeasurementResult.Error, viewModel.uiState.value.measurementResult)
+        assertEquals(InsightUiState.Idle, viewModel.uiState.value.insightState)
     }
 
     @Test

@@ -156,29 +156,11 @@ fun HeartRateScreen(
     uiState.measurementResult?.let { result ->
         when (result) {
             is MeasurementResult.Success -> {
-                AlertDialog(
-                    onDismissRequest = onReset,
-                    confirmButton = {
-                        TextButton(onClick = onSaveHeartRate) {
-                            Text("SAVE")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = onReset) {
-                            Text("CANCEL")
-                        }
-                    },
-                    title = { Text("Measurement Complete") },
-                    text = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Your heart rate is:", fontSize = 16.sp)
-                            Text(
-                                text = "${result.bpm} BPM",
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                MeasurementResultSheet(
+                    bpm = result.bpm,
+                    insightState = uiState.insightState,
+                    onSave = onSaveHeartRate,
+                    onDiscard = onReset
                 )
             }
             MeasurementResult.Error -> {
@@ -189,7 +171,7 @@ fun HeartRateScreen(
                             onReset()
                             onToggleMeasurement()
                         }) {
-                            Text("TRY AGAIN")
+                            Text("TRY AGAIN", color = Orange)
                         }
                     },
                     dismissButton = {

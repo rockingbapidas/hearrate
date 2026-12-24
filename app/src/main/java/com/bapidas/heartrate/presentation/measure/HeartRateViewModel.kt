@@ -3,6 +3,8 @@ package com.bapidas.heartrate.presentation.measure
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bapidas.heartrate.domain.model.MeasurementEvent
+import com.bapidas.heartrate.domain.model.MeasurementResult
+import com.bapidas.heartrate.domain.usecase.AnalyzeHeartRateUseCase
 import com.bapidas.heartrate.domain.usecase.EvaluateMeasurementUseCase
 import com.bapidas.heartrate.domain.usecase.MeasureHeartRateUseCase
 import com.bapidas.heartrate.domain.usecase.SaveHeartRateUseCase
@@ -21,13 +23,15 @@ class HeartRateViewModel @Inject constructor(
     private val measureHeartRateUseCase: MeasureHeartRateUseCase,
     private val stopMeasurementUseCase: StopMeasurementUseCase,
     private val evaluateMeasurementUseCase: EvaluateMeasurementUseCase,
-    private val saveHeartRateUseCase: SaveHeartRateUseCase
+    private val saveHeartRateUseCase: SaveHeartRateUseCase,
+    private val analyzeHeartRateUseCase: AnalyzeHeartRateUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HeartRateUiState())
     val uiState: StateFlow<HeartRateUiState> = _uiState.asStateFlow()
 
     private var measurementJob: Job? = null
+    private var analysisJob: Job? = null
 
     fun onToggleMeasurement() {
         if (_uiState.value.isMeasuring) {
@@ -38,6 +42,7 @@ class HeartRateViewModel @Inject constructor(
     }
 
     private fun startMeasurement() {
+        analysisJob?.cancel()
         measurementJob?.cancel()
         measurementJob = viewModelScope.launch {
             measureHeartRateUseCase().collect { event ->
@@ -68,15 +73,32 @@ class HeartRateViewModel @Inject constructor(
                     it.copy(
                         progress = 100,
                         isMeasuring = false,
-                        measurementResult = result
+                        measurementResult = result,
+                        insightState = if (result is MeasurementResult.Success) {
+                            InsightUiState.Loading
+                        } else {
+                            InsightUiState.Idle
+                        }
                     )
+                }
+                if (result is MeasurementResult.Success) {
+                    analyzeResult(result.bpm)
                 }
             }
         }
     }
 
+    private fun analyzeResult(bpm: String) {
+        analysisJob?.cancel()
+        analysisJob = viewModelScope.launch {
+            val insight = analyzeHeartRateUseCase(bpm)
+            _uiState.update { it.copy(insightState = InsightUiState.Ready(insight)) }
+        }
+    }
+
     fun onSaveHeartRate() {
         val bpm = _uiState.value.beatsPerMinute
+        analysisJob?.cancel()
         viewModelScope.launch {
             saveHeartRateUseCase(bpm)
             _uiState.value = HeartRateUiState()
@@ -84,10 +106,12 @@ class HeartRateViewModel @Inject constructor(
     }
 
     fun onReset() {
+        analysisJob?.cancel()
         _uiState.value = HeartRateUiState()
     }
 
     override fun onCleared() {
+        analysisJob?.cancel()
         if (_uiState.value.isMeasuring) {
             stopMeasurementUseCase()
         }
