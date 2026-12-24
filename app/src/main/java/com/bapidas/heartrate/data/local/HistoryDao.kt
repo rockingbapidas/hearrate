@@ -3,17 +3,16 @@ package com.bapidas.heartrate.data.local
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import com.bapidas.heartrate.data.model.HistoryModel
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface HistoryDao {
     @Query("SELECT * FROM history_table ORDER BY id DESC")
-    fun getAllHistory(): Flow<List<HistoryModel>>
+    fun getAllHistory(): Flow<List<HistoryEntity>>
 
     @Query("SELECT * FROM history_table ORDER BY id DESC LIMIT :limit")
-    fun getHistoryWithLimit(limit: Int): Flow<List<HistoryModel>>
+    fun getHistoryWithLimit(limit: Int): Flow<List<HistoryEntity>>
 
     @Insert
-    suspend fun insertHistory(history: HistoryModel): Long
+    suspend fun insertHistory(history: HistoryEntity): Long
 }

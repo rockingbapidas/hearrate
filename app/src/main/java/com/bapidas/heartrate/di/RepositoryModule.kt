@@ -1,7 +1,9 @@
 package com.bapidas.heartrate.di
 
-import com.bapidas.heartrate.data.repository.HistoryRepository
+import com.bapidas.heartrate.data.repository.HeartRateSensorRepositoryImpl
 import com.bapidas.heartrate.data.repository.HistoryRepositoryImpl
+import com.bapidas.heartrate.domain.repository.HeartRateSensorRepository
+import com.bapidas.heartrate.domain.repository.HistoryRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,4 +19,10 @@ abstract class RepositoryModule {
     abstract fun bindHistoryRepository(
         historyRepositoryImpl: HistoryRepositoryImpl
     ): HistoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHeartRateSensorRepository(
+        sensorRepositoryImpl: HeartRateSensorRepositoryImpl
+    ): HeartRateSensorRepository
 }

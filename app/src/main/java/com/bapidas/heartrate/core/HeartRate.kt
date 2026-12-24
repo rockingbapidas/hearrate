@@ -3,32 +3,31 @@ package com.bapidas.heartrate.core
 import android.util.Log
 import com.bapidas.heartrate.camera.CameraSupport
 import com.bapidas.heartrate.camera.PreviewListener
-import com.bapidas.heartrate.utils.TYPE
-import kotlinx.coroutines.*
+import com.bapidas.heartrate.core.algorithm.PulseDetector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Refactored to use modern Kotlin Coroutines for timing and idiomatic code practices.
+ * Coordinates camera preview events and countdown timer, delegating all pulse-detection math
+ * to the pure Kotlin [PulseDetector].
  */
-class HeartRate(private val mCameraSupport: CameraSupport) : HeartSupport, PreviewListener {
-    
+class HeartRate(
+    private val mCameraSupport: CameraSupport,
+    private val pulseDetector: PulseDetector = PulseDetector()
+) : HeartSupport, PreviewListener {
+
     private var mTimerListener: TimerListener? = null
     private var mPulseListener: PulseListener? = null
-    
+
     private var timeLimit: Long = 0
     private var measurementJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-
-    private val averageArraySize = 4
-    private val averageArray = IntArray(averageArraySize)
-    private val beatsArraySize = 3
-    private val beatsArray = DoubleArray(beatsArraySize)
-    
-    private var averageIndex = 0
-    private var beatsIndex = 0
-    private var beats = 0.0
-    private var startTime = System.currentTimeMillis()
-    private var currentType = TYPE.GREEN
     private val processing = AtomicBoolean(false)
 
     override fun startPulseCheck(timeLimit: Long): HeartSupport {
@@ -44,7 +43,7 @@ class HeartRate(private val mCameraSupport: CameraSupport) : HeartSupport, Previ
 
     private fun startMeasurement() {
         if (!mCameraSupport.isCameraInUse) {
-            reset()
+            pulseDetector.reset()
             mCameraSupport.open().addOnPreviewListener(this)
             mTimerListener?.onTimerStarted()
             startTimer()
@@ -76,17 +75,15 @@ class HeartRate(private val mCameraSupport: CameraSupport) : HeartSupport, Previ
     }
 
     override fun onPreviewCount(count: Int) {
-        calculatePulse(count)
-    }
-
-    private fun reset() {
-        averageIndex = 0
-        beatsIndex = 0
-        beats = 0.0
-        currentType = TYPE.GREEN
-        startTime = System.currentTimeMillis()
-        averageArray.fill(0)
-        beatsArray.fill(0.0)
+        if (!processing.compareAndSet(false, true)) return
+        try {
+            val bpm = pulseDetector.processSample(count)
+            if (bpm != null) {
+                mPulseListener?.onPulseResult(bpm.toString())
+            }
+        } finally {
+            processing.set(false)
+        }
     }
 
     private fun startTimer() {
@@ -104,55 +101,6 @@ class HeartRate(private val mCameraSupport: CameraSupport) : HeartSupport, Previ
                 stopPulseCheck()
             }
         }
-    }
-
-    private fun calculatePulse(pixelAverage: Int) {
-        if (!processing.compareAndSet(false, true)) return
-        
-        if (pixelAverage !in 1..<255) {
-            processing.set(false)
-            return
-        }
-
-        // Calculate rolling average using idiomatic Kotlin
-        val validAverages = averageArray.filter { it > 0 }
-        val rollingAverage = if (validAverages.isNotEmpty()) validAverages.average().toInt() else 0
-        
-        var newType = currentType
-        if (pixelAverage < rollingAverage) {
-            newType = TYPE.RED
-            if (newType != currentType) {
-                beats++
-            }
-        } else if (pixelAverage > rollingAverage) {
-            newType = TYPE.GREEN
-        }
-
-        if (averageIndex >= averageArraySize) averageIndex = 0
-        averageArray[averageIndex++] = pixelAverage
-        
-        currentType = newType
-
-        val totalTimeInSecs = (System.currentTimeMillis() - startTime) / 1000.0
-        if (totalTimeInSecs >= 5) {
-            val dpm = (beats / totalTimeInSecs) * 60.0
-            
-            if (dpm in 30.0..180.0) {
-                if (beatsIndex >= beatsArraySize) beatsIndex = 0
-                beatsArray[beatsIndex++] = dpm
-                
-                val validBeats = beatsArray.filter { it > 0 }
-                val beatsAvg = if (validBeats.isNotEmpty()) validBeats.average().toInt() else 0
-                
-                mPulseListener?.onPulseResult(beatsAvg.toString())
-            }
-            
-            // Reset for next window
-            startTime = System.currentTimeMillis()
-            beats = 0.0
-        }
-        
-        processing.set(false)
     }
 
     companion object {

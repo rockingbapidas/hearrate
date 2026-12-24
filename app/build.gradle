@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
@@ -8,12 +7,11 @@ plugins {
 
 android {
     namespace 'com.bapidas.heartrate'
-    compileSdk 36
+    compileSdk 37
 
     defaultConfig {
         applicationId "com.bapidas.heartrate"
         minSdk 24
-        targetSdk 34
         versionCode 1
         versionName "1.0"
 
@@ -52,9 +50,6 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = '17'
     }
     buildFeatures {
         compose true

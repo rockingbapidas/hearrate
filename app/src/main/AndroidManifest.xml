@@ -36,7 +36,7 @@
         android:theme="@style/AppTheme"
         tools:ignore="AllowBackup,GoogleAppIndexingWarning">
         <activity
-            android:name=".ui.activity.ui.HeartActivity"
+            android:name=".presentation.MainActivity"
             android:exported="true"
             android:screenOrientation="unspecified">
             <intent-filter>
