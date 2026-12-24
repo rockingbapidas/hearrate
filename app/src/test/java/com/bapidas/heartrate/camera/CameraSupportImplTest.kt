@@ -2,6 +2,7 @@ package com.bapidas.heartrate.camera
 
 import android.content.Context
 import android.os.PowerManager
+import com.bapidas.heartrate.core.api.HeartRateCoreEngine
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -19,6 +20,8 @@ class CameraSupportImplTest {
     private lateinit var powerManager: PowerManager
     @Mock
     private lateinit var wakeLock: PowerManager.WakeLock
+    @Mock
+    private lateinit var coreEngine: HeartRateCoreEngine
 
     private lateinit var cameraSupportImpl: CameraSupportImpl
 
@@ -27,7 +30,7 @@ class CameraSupportImplTest {
         MockitoAnnotations.openMocks(this)
         `when`(context.getSystemService(Context.POWER_SERVICE)).thenReturn(powerManager)
         `when`(powerManager.newWakeLock(anyInt(), anyString())).thenReturn(wakeLock)
-        cameraSupportImpl = CameraSupportImpl(context)
+        cameraSupportImpl = CameraSupportImpl(context, coreEngine)
     }
 
     @Test

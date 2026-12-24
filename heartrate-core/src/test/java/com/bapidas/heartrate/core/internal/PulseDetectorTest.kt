@@ -1,4 +1,4 @@
-package com.bapidas.heartrate.core.algorithm
+package com.bapidas.heartrate.core.internal
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,7 +32,6 @@ class PulseDetectorTest {
         val detector = PulseDetector()
         detector.reset(startTimeMillis = 0L)
 
-        // Alternate high/low values to produce 6 downward transitions (beats) in 5s => 72 BPM
         val samples = listOf(200, 100, 200, 100, 200, 100, 200, 100, 200, 100, 200, 100)
         var result: Int? = null
         samples.forEachIndexed { index, sample ->
@@ -40,7 +39,6 @@ class PulseDetectorTest {
             result = detector.processSample(sample, timestampMillis = timestamp)
         }
 
-        // Force window completion at 5s with a final sample
         val bpm = result ?: detector.processSample(200, timestampMillis = 5_000L)
         assertTrue("Expected a valid BPM reading, got $bpm", bpm != null && bpm in 30..180)
     }
@@ -61,7 +59,6 @@ class PulseDetectorTest {
         val detector = PulseDetector()
         detector.reset(startTimeMillis = 0L)
 
-        // Constant value => 0 beats => 0 BPM (outside valid range)
         detector.processSample(120, timestampMillis = 1_000L)
         assertEquals(null, detector.processSample(120, timestampMillis = 5_000L))
     }

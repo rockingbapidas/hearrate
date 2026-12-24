@@ -1,14 +1,7 @@
-package com.bapidas.heartrate.core.algorithm
+package com.bapidas.heartrate.core.internal
 
-/**
- * Pure Kotlin helper for assembling Y, U, and V plane buffers into an NV21 byte array.
- * Completely independent of Android's `Image` class and all app layers.
- */
-object YuvConverter {
+internal object YuvConverter {
 
-    /**
-     * Combines Y, U, and V plane arrays into NV21 layout (`YYYY VUVU`).
-     */
     fun toNv21(yPlane: ByteArray, uPlane: ByteArray, vPlane: ByteArray): ByteArray {
         val nv21 = ByteArray(yPlane.size + uPlane.size + vPlane.size)
         yPlane.copyInto(nv21, destinationOffset = 0)

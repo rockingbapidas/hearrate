@@ -13,17 +13,17 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ProcessLifecycleOwner
-import com.bapidas.heartrate.core.algorithm.RedChannelAnalyzer
-import com.bapidas.heartrate.core.algorithm.YuvConverter
+import com.bapidas.heartrate.core.api.HeartRateCoreEngine
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
  * CameraX-based frame source. Extracts raw Y/U/V plane bytes from `android.media.Image`
- * and delegates all frame conversion and red-channel analysis to `core/algorithm`.
+ * and delegates frame conversion and red-channel analysis to [HeartRateCoreEngine].
  */
 class CameraNew(
-    private val context: Context
+    private val context: Context,
+    private val coreEngine: HeartRateCoreEngine
 ) : CameraSupport {
 
     private var cameraProvider: ProcessCameraProvider? = null
@@ -59,7 +59,6 @@ class CameraNew(
 
                 val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
 
-                // Use a small resolution for pulse detection to save processing power
                 imageAnalysis = ImageAnalysis.Builder()
                     .setTargetResolution(Size(176, 144))
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -72,7 +71,7 @@ class CameraNew(
                             val data = image.toNv21Bytes()
                             mPreviewListener?.onPreviewData(data)
 
-                            val value = RedChannelAnalyzer.calculateAverageRed(
+                            val value = coreEngine.calculateAverageRed(
                                 data.clone(),
                                 image.width,
                                 image.height
@@ -92,7 +91,6 @@ class CameraNew(
                     imageAnalysis
                 )
 
-                // Enable Torch - essential for heart rate measurement via finger
                 camera?.cameraControl?.enableTorch(true)
 
                 if (mWakeLock?.isHeld == false) {
@@ -140,7 +138,7 @@ class CameraNew(
         val uPlane = ByteArray(uBuffer.remaining()).also { uBuffer.get(it) }
         val vPlane = ByteArray(vBuffer.remaining()).also { vBuffer.get(it) }
 
-        return YuvConverter.toNv21(yPlane = yPlane, uPlane = uPlane, vPlane = vPlane)
+        return coreEngine.toNv21(yPlane = yPlane, uPlane = uPlane, vPlane = vPlane)
     }
 
     companion object {

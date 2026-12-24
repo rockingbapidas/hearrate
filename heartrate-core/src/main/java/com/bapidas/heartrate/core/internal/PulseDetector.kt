@@ -1,10 +1,6 @@
-package com.bapidas.heartrate.core.algorithm
+package com.bapidas.heartrate.core.internal
 
-/**
- * Pure Kotlin PPG pulse-detection and BPM averaging algorithm.
- * Completely independent of Android, CameraX, coroutines, data, domain, and presentation layers.
- */
-class PulseDetector(
+internal class PulseDetector(
     private val averageWindowSize: Int = DEFAULT_AVERAGE_WINDOW_SIZE,
     private val beatsWindowSize: Int = DEFAULT_BEATS_WINDOW_SIZE,
     private val calculationIntervalSeconds: Double = DEFAULT_CALCULATION_INTERVAL_SECONDS,
@@ -29,12 +25,6 @@ class PulseDetector(
         beatsArray.fill(0.0)
     }
 
-    /**
-     * Processes a single red-channel average sample in the range [1, 254].
-     *
-     * @return the smoothed BPM value when a calculation window completes with a valid reading,
-     *         or `null` otherwise.
-     */
     fun processSample(pixelAverage: Int, timestampMillis: Long = System.currentTimeMillis()): Int? {
         if (pixelAverage !in 1..<255) return null
 

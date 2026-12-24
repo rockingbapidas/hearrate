@@ -15,4 +15,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "hearrate"
 include ':app'
+include ':heartrate-core'
 include ':heartrate-ai'

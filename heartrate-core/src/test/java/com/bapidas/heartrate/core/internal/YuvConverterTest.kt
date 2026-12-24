@@ -1,4 +1,4 @@
-package com.bapidas.heartrate.core.algorithm
+package com.bapidas.heartrate.core.internal
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Test

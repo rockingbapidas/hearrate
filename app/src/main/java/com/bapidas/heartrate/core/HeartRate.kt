@@ -3,7 +3,8 @@ package com.bapidas.heartrate.core
 import android.util.Log
 import com.bapidas.heartrate.camera.CameraSupport
 import com.bapidas.heartrate.camera.PreviewListener
-import com.bapidas.heartrate.core.algorithm.PulseDetector
+import com.bapidas.heartrate.core.api.HeartRateCoreEngine
+import com.bapidas.heartrate.core.api.HeartRateCoreFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,11 +16,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Coordinates camera preview events and countdown timer, delegating all pulse-detection math
- * to the pure Kotlin [PulseDetector].
+ * to the `:heartrate-core` public API ([HeartRateCoreEngine]).
  */
 class HeartRate(
     private val mCameraSupport: CameraSupport,
-    private val pulseDetector: PulseDetector = PulseDetector()
+    private val coreEngine: HeartRateCoreEngine = HeartRateCoreFactory.create()
 ) : HeartSupport, PreviewListener {
 
     private var mTimerListener: TimerListener? = null
@@ -43,7 +44,7 @@ class HeartRate(
 
     private fun startMeasurement() {
         if (!mCameraSupport.isCameraInUse) {
-            pulseDetector.reset()
+            coreEngine.reset()
             mCameraSupport.open().addOnPreviewListener(this)
             mTimerListener?.onTimerStarted()
             startTimer()
@@ -77,7 +78,7 @@ class HeartRate(
     override fun onPreviewCount(count: Int) {
         if (!processing.compareAndSet(false, true)) return
         try {
-            val bpm = pulseDetector.processSample(count)
+            val bpm = coreEngine.processRedAverage(count)
             if (bpm != null) {
                 mPulseListener?.onPulseResult(bpm.toString())
             }

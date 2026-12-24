@@ -1,16 +1,18 @@
 package com.bapidas.heartrate.camera
 
 import android.content.Context
+import com.bapidas.heartrate.core.api.HeartRateCoreEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class CameraSupportImpl @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext context: Context,
+    coreEngine: HeartRateCoreEngine
 ) : CameraSupport {
 
-    private val delegate: CameraSupport = CameraNew(context)
+    private val delegate: CameraSupport = CameraNew(context, coreEngine)
 
     override fun open(): CameraSupport {
         return delegate.open()
